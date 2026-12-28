@@ -1,0 +1,4 @@
+/caddy-switch
+/dist/
+*.test
+.DS_Store

@@ -1,0 +1,12 @@
+FROM golang:1.24-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+COPY *.go ui.html ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/caddy-switch .
+
+FROM scratch
+COPY --from=build /out/caddy-switch /caddy-switch
+USER 1000:1000
+ENV CSW_LISTEN=:8080
+HEALTHCHECK --interval=30s --timeout=3s CMD ["/caddy-switch", "-healthcheck"]
+ENTRYPOINT ["/caddy-switch"]

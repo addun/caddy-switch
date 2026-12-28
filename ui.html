@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caddy switch</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --fg:#1b1f24; --mut:#6b7280; --line:#e3e6ea; --on:#16a34a; --off:#9ca3af; --err:#dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --fg:#e6e8eb; --mut:#8b93a0; --line:#2a3039; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:760px; margin:0 auto; padding:20px 14px 60px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:26px 0 8px; }
+  .user { color:var(--mut); font-size:13px; }
+  .row { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+  .meta { flex:1; min-width:0; } .name { font-weight:600; } .dom { color:var(--mut); font-size:13px; overflow-wrap:anywhere; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:99px; background:var(--line); color:var(--mut); margin-left:6px; font-weight:500; }
+  select, button { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 8px; }
+  .sw { position:relative; width:46px; height:26px; flex:none; border:0; padding:0; border-radius:99px; background:var(--off); cursor:pointer; transition:background .15s; }
+  .sw::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+  .sw[aria-checked="true"] { background:var(--on); } .sw[aria-checked="true"]::after { transform:translateX(20px); }
+  .sw:disabled { opacity:.45; cursor:not-allowed; }
+  #msg { min-height:22px; color:var(--err); margin:8px 0; font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; } .e { color:var(--err); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Caddy switch</h1><span class="user" id="user"></span></header>
+  <div id="msg" role="status"></div>
+  <div id="list"></div>
+  <h2>Ostatnie zmiany</h2>
+  <table id="audit"></table>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const msg = t => { $('#msg').textContent = t || ''; };
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || (r.status + ' ' + r.statusText));
+  return j;
+}
+
+function fmtUntil(iso) {
+  const d = new Date(iso);
+  return 'wyłączy się ' + d.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function row(it) {
+  const el = document.createElement('div'); el.className = 'row';
+  const meta = document.createElement('div'); meta.className = 'meta';
+  const nm = document.createElement('div'); nm.className = 'name';
+  nm.append(it.name);
+  if (it.protected) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'chroniony'; nm.append(b); }
+  if (it.until) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = fmtUntil(it.until); nm.append(b); }
+  const dm = document.createElement('div'); dm.className = 'dom'; dm.textContent = it.domains || '—';
+  meta.append(nm, dm);
+  el.append(meta);
+
+  let sel;
+  if (!it.enabled) {
+    sel = document.createElement('select'); sel.title = 'czas włączenia';
+    for (const [v, l] of [[0, 'bez limitu'], [15, '15 min'], [60, '1 godz.'], [480, '8 godz.'], [1440, '24 godz.']]) {
+      const o = document.createElement('option'); o.value = v; o.textContent = l; sel.append(o);
+    }
+    el.append(sel);
+  }
+  const sw = document.createElement('button');
+  sw.className = 'sw'; sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', String(it.enabled));
+  sw.setAttribute('aria-label', it.name);
+  sw.disabled = it.enabled && it.protected;
+  sw.onclick = async () => {
+    const enable = !it.enabled;
+    if (!enable && !confirm('Wyłączyć „' + it.name + '” (' + (it.domains || it.kind) + ')?')) return;
+    sw.disabled = true; msg('');
+    try {
+      await api('/api/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: it.kind, name: it.name, enable, ttl_minutes: enable && sel ? +sel.value : 0 }) });
+    } catch (e) { msg(e.message); }
+    load();
+  };
+  el.append(sw);
+  return el;
+}
+
+async function load() {
+  try {
+    const d = await api('/api/items');
+    $('#user').textContent = d.user;
+    const list = $('#list'); list.replaceChildren();
+    for (const [kind, title] of [['sites', 'Domeny'], ['l4', 'Porty TCP (np. SSH)']]) {
+      const items = d.items.filter(i => i.kind === kind);
+      if (!items.length) continue;
+      const h = document.createElement('h2'); h.textContent = title; list.append(h);
+      items.forEach(i => list.append(row(i)));
+    }
+    const a = await api('/api/audit');
+    const t = $('#audit'); t.replaceChildren();
+    for (const e of a.entries) {
+      const tr = t.insertRow();
+      tr.insertCell().textContent = new Date(e.time).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'medium' });
+      tr.insertCell().textContent = e.user;
+      tr.insertCell().textContent = e.action + ' ' + e.name + (e.ttl_minutes ? ' (' + e.ttl_minutes + ' min)' : '');
+      const c = tr.insertCell(); c.textContent = e.error || 'ok'; if (e.error) c.className = 'e';
+    }
+  } catch (e) { msg(e.message); }
+}
+load(); setInterval(load, 30000);
+</script>
+</body>
+</html>

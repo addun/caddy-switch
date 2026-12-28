@@ -1,0 +1,20 @@
+services:
+  caddy-switch:
+    build: ./caddy-switch          # or: image built from this repo's Dockerfile
+    container_name: caddy-switch
+    restart: unless-stopped
+    user: 1000:1000
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges=true]
+    environment:
+      CSW_CONF: /etc/caddy
+      CSW_ADMIN_SOCKET: /run/caddy/admin.sock
+      CSW_ADMIN_GROUP: admins
+      CSW_PROTECTED: auth,admin
+      CSW_TRUSTED_PROXIES: 172.16.0.0/12   # only Caddy (via the shared netns / docker nets) may talk to it
+    volumes:
+      - ./caddy/conf:/etc/caddy            # same path Caddy sees: its Caddyfile imports are absolute
+      - ./caddy/run:/run/caddy             # admin.sock
+      - ./caddy-switch-data:/data          # audit.log, state.json
+    networks: [reverse-proxy]

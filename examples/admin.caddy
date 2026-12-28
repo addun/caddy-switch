@@ -1,0 +1,6 @@
+# domains: admin.piekna2.pl
+admin.piekna2.pl {
+	import public
+	import secure
+	reverse_proxy caddy-switch:8080
+}

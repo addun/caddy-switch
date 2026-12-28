@@ -1,0 +1,24 @@
+# Relevant parts of the main Caddyfile. Imports MUST be absolute: Caddy's admin
+# API resolves relative paths against its own working directory, not the file's.
+{
+	admin unix//run/caddy/admin.sock
+
+	layer4 {
+		import /etc/caddy/l4/enabled/*.caddy
+	}
+}
+
+(public) {
+	import logs
+	crowdsec
+}
+
+(secure) {
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+		header_up Host {upstream_hostport}
+	}
+}
+
+import /etc/caddy/sites/enabled/*.caddy

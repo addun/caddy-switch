@@ -1,0 +1,7 @@
+# domains: :2222 (public SSH -> host sshd)
+# Imported inside the global `layer4 { }` block (see examples/Caddyfile).
+:2222 {
+	route {
+		proxy tcp/host.docker.internal:22
+	}
+}
