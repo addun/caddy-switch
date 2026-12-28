@@ -1,7 +1,12 @@
+# Deployment next to the Caddy stack, e.g. ~/apps/proxy/caddy-switch/ with this
+# repo cloned into ./repo (same layout as the other apps; update with ./update.sh).
+# Prebuilt alternative: replace `build:` with image: ghcr.io/addun/caddy-switch:latest
+name: caddy-switch
+
 services:
   caddy-switch:
-    build: ./caddy-switch          # or: image built from this repo's Dockerfile
     container_name: caddy-switch
+    build: ./repo
     restart: unless-stopped
     user: 1000:1000
     read_only: true
@@ -12,9 +17,14 @@ services:
       CSW_ADMIN_SOCKET: /run/caddy/admin.sock
       CSW_ADMIN_GROUP: admins
       CSW_PROTECTED: auth,admin
-      CSW_TRUSTED_PROXIES: 172.16.0.0/12   # only Caddy (via the shared netns / docker nets) may talk to it
+      CSW_TRUSTED_PROXIES: 172.16.0.0/12 # only Caddy (shared docker nets) may talk to it
     volumes:
-      - ./caddy/conf:/etc/caddy            # same path Caddy sees: its Caddyfile imports are absolute
-      - ./caddy/run:/run/caddy             # admin.sock
-      - ./caddy-switch-data:/data          # audit.log, state.json
+      - ../caddy/conf:/etc/caddy # same path Caddy sees: its Caddyfile imports are absolute
+      - ../caddy/run:/run/caddy # admin.sock
+      - ./data:/data # audit.log, state.json
     networks: [reverse-proxy]
+
+networks:
+  reverse-proxy:
+    name: reverse-proxy
+    external: true

@@ -1,0 +1,6 @@
+.git
+.github
+examples
+*_test.go
+*.md
+caddy-switch

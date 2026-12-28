@@ -27,7 +27,18 @@ config the file is moved back, so disk always matches what is running.
 Extras: enable-for-a-while (auto-disable after 15 min … 24 h, survives restarts),
 protected entries that cannot be disabled (`CSW_PROTECTED`), append-only audit log.
 
-See `examples/` for the Caddy side (SSH on `:2222`, the panel's own site block, compose).
+See `examples/` for the Caddy side (SSH on `:2222`, the panel's own site block) and the
+deployment (`docker-compose.yaml`, `update.sh`).
+
+## Docker
+
+CI (`.github/workflows/ci.yml`) runs gofmt, vet and tests, and on `main` / `v*` tags
+publishes a multi-arch (amd64, arm64) image to `ghcr.io/addun/caddy-switch`.
+
+```bash
+docker build -t caddy-switch .
+docker run --rm -p 8080:8080 -v /path/to/caddy/conf:/etc/caddy -v /path/to/caddy/run:/run/caddy -v caddy-switch-data:/data caddy-switch
+```
 
 ## Configuration (env)
 
