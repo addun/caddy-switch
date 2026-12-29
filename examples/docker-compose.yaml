@@ -1,30 +1,27 @@
-# Deployment next to the Caddy stack, e.g. ~/apps/proxy/caddy-switch/ with this
-# repo cloned into ./repo (same layout as the other apps; update with ./update.sh).
-# Prebuilt alternative: replace `build:` with image: ghcr.io/addun/caddy-switch:latest
-name: caddy-switch
-
+# Service to add to the Caddy stack's compose file (e.g. ~/apps/proxy/docker-compose.yaml).
+# The image is built on the server from this repo cloned into ./caddy-switch/repo
+# (same layout as the other apps); update with caddy-switch/update.sh.
+# Paths are relative to the compose file, which also defines the `reverse-proxy` network.
 services:
   caddy-switch:
     container_name: caddy-switch
-    build: ./repo
+    build: ./caddy-switch/repo
     restart: unless-stopped
     user: 1000:1000
     read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges=true]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges=true
     environment:
-      CSW_CONF: /etc/caddy
-      CSW_ADMIN_SOCKET: /run/caddy/admin.sock
-      CSW_ADMIN_GROUP: admins
-      CSW_PROTECTED: auth,admin
-      CSW_TRUSTED_PROXIES: 172.16.0.0/12 # only Caddy (shared docker nets) may talk to it
+      - CSW_CONF=/etc/caddy
+      - CSW_ADMIN_SOCKET=/run/caddy/admin.sock
+      - CSW_ADMIN_GROUP=admins
+      - CSW_PROTECTED=auth,admin
+      - CSW_TRUSTED_PROXIES=172.16.0.0/12 # only Caddy (shared docker nets) may talk to it
     volumes:
-      - ../caddy/conf:/etc/caddy # same path Caddy sees: its Caddyfile imports are absolute
-      - ../caddy/run:/run/caddy # admin.sock
-      - ./data:/data # audit.log, state.json
-    networks: [reverse-proxy]
-
-networks:
-  reverse-proxy:
-    name: reverse-proxy
-    external: true
+      - ./caddy/conf:/etc/caddy # same path Caddy sees: its Caddyfile imports are absolute
+      - ./caddy/run:/run/caddy # admin.sock
+      - ./caddy-switch/data:/data # audit.log, state.json
+    networks:
+      - reverse-proxy

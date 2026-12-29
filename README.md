@@ -28,12 +28,15 @@ Extras: enable-for-a-while (auto-disable after 15 min … 24 h, survives restart
 protected entries that cannot be disabled (`CSW_PROTECTED`), append-only audit log.
 
 See `examples/` for the Caddy side (SSH on `:2222`, the panel's own site block) and the
-deployment (`docker-compose.yaml`, `update.sh`).
+deployment (`docker-compose.yaml` service, `update.sh`).
 
 ## Docker
 
-CI (`.github/workflows/ci.yml`) runs gofmt, vet and tests, and on `main` / `v*` tags
-publishes a multi-arch (amd64, arm64) image to `ghcr.io/addun/caddy-switch`.
+The image is built on the server, not in CI: clone the repo next to the Caddy stack
+(`<stack>/caddy-switch/repo`), add the service from `examples/docker-compose.yaml` to the
+stack's compose file and update with `examples/update.sh` (copy it to `<stack>/caddy-switch/`).
+
+CI (`.github/workflows/ci.yml`) only runs gofmt, vet and tests.
 
 ```bash
 docker build -t caddy-switch .
