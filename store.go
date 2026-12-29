@@ -83,7 +83,8 @@ func (s *Store) isProtected(kind, name string) bool {
 	return s.protected[name] || s.protected[kind+"/"+name]
 }
 
-// domainsOf reads the "# domains: ..." header line of a snippet file.
+// domainsOf reads the "# domains: ..." header line of a snippet file, falling
+// back to the site address line (the first line ending in "{").
 func domainsOf(path string) string {
 	f, err := os.Open(path)
 	if err != nil {
@@ -91,12 +92,17 @@ func domainsOf(path string) string {
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
+	fallback := ""
 	for i := 0; i < 20 && sc.Scan(); i++ {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(sc.Text()), "# domains:"); ok {
+		line := strings.TrimSpace(sc.Text())
+		if v, ok := strings.CutPrefix(line, "# domains:"); ok {
 			return strings.TrimSpace(v)
 		}
+		if fallback == "" && !strings.HasPrefix(line, "#") && strings.HasSuffix(line, "{") {
+			fallback = strings.TrimSpace(strings.TrimSuffix(line, "{"))
+		}
 	}
-	return ""
+	return fallback
 }
 
 func (s *Store) List() ([]Item, error) {

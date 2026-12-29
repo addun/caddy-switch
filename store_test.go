@@ -172,3 +172,14 @@ func TestManualDisableClearsTTL(t *testing.T) {
 		t.Fatalf("ttl left behind: %v", s.until)
 	}
 }
+
+func TestDomainsOfFallback(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.caddy")
+	if err := os.WriteFile(p, []byte("# note\nfoo.example.com, bar.example.com {\n\treverse_proxy x:1\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := domainsOf(p); got != "foo.example.com, bar.example.com" {
+		t.Fatalf("got %q", got)
+	}
+}
