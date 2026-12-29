@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,7 +30,7 @@
   <header><h1>Caddy switch</h1><span class="user" id="user"></span></header>
   <div id="msg" role="status"></div>
   <div id="list"></div>
-  <h2>Ostatnie zmiany</h2>
+  <h2>Recent changes</h2>
   <table id="audit"></table>
 </main>
 <script>
@@ -46,7 +46,7 @@ async function api(path, opts) {
 
 function fmtUntil(iso) {
   const d = new Date(iso);
-  return 'wyłączy się ' + d.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
+  return 'turns off ' + d.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 function row(it) {
@@ -54,7 +54,6 @@ function row(it) {
   const meta = document.createElement('div'); meta.className = 'meta';
   const nm = document.createElement('div'); nm.className = 'name';
   nm.append(it.name);
-  if (it.protected) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = 'chroniony'; nm.append(b); }
   if (it.until) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = fmtUntil(it.until); nm.append(b); }
   const dm = document.createElement('div'); dm.className = 'dom'; dm.textContent = it.domains || '—';
   meta.append(nm, dm);
@@ -62,8 +61,8 @@ function row(it) {
 
   let sel;
   if (!it.enabled) {
-    sel = document.createElement('select'); sel.title = 'czas włączenia';
-    for (const [v, l] of [[0, 'bez limitu'], [15, '15 min'], [60, '1 godz.'], [480, '8 godz.'], [1440, '24 godz.']]) {
+    sel = document.createElement('select'); sel.title = 'enable for';
+    for (const [v, l] of [[0, 'no limit'], [15, '15 min'], [60, '1 h'], [480, '8 h'], [1440, '24 h']]) {
       const o = document.createElement('option'); o.value = v; o.textContent = l; sel.append(o);
     }
     el.append(sel);
@@ -74,7 +73,7 @@ function row(it) {
   sw.disabled = it.enabled && it.protected;
   sw.onclick = async () => {
     const enable = !it.enabled;
-    if (!enable && !confirm('Wyłączyć „' + it.name + '” (' + (it.domains || it.kind) + ')?')) return;
+    if (!enable && !confirm('Disable "' + it.name + '" (' + (it.domains || it.kind) + ')?')) return;
     sw.disabled = true; msg('');
     try {
       await api('/api/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -91,8 +90,13 @@ async function load() {
     const d = await api('/api/items');
     $('#user').textContent = d.user;
     const list = $('#list'); list.replaceChildren();
-    for (const [kind, title] of [['sites', 'Domeny'], ['l4', 'Porty TCP (np. SSH)']]) {
-      const items = d.items.filter(i => i.kind === kind);
+    const sections = [
+      ['Domains', i => i.kind === 'sites' && !i.protected],
+      ['TCP ports (e.g. SSH)', i => i.kind === 'l4' && !i.protected],
+      ['Protected (cannot be turned off here)', i => i.protected],
+    ];
+    for (const [title, test] of sections) {
+      const items = d.items.filter(test);
       if (!items.length) continue;
       const h = document.createElement('h2'); h.textContent = title; list.append(h);
       items.forEach(i => list.append(row(i)));
@@ -101,7 +105,7 @@ async function load() {
     const t = $('#audit'); t.replaceChildren();
     for (const e of a.entries) {
       const tr = t.insertRow();
-      tr.insertCell().textContent = new Date(e.time).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'medium' });
+      tr.insertCell().textContent = new Date(e.time).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'medium' });
       tr.insertCell().textContent = e.user;
       tr.insertCell().textContent = e.action + ' ' + e.name + (e.ttl_minutes ? ' (' + e.ttl_minutes + ' min)' : '');
       const c = tr.insertCell(); c.textContent = e.error || 'ok'; if (e.error) c.className = 'e';
